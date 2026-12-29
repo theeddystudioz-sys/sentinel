@@ -7,7 +7,7 @@ from typing import Any
 
 from ..llm import extract_json
 from ..models import SkillResult
-from ..report import compute_summary, write_reports
+from ..report import compute_summary, write_export_reports, write_reports
 from ..scope import summarize_scope
 from .base import Skill, SkillSpec
 
@@ -87,7 +87,11 @@ class ReportWriterSkill(Skill):
         if args.get("write_files", True):
             stamp = str(args.get("stamp") or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S"))
             md_path, json_path = write_reports(result, ctx.config.output_dir, stamp=stamp)
-            paths = {"markdown": str(md_path), "json": str(json_path)}
+            html_path, sarif_path = write_export_reports(result, ctx.config.output_dir, stamp=stamp)
+            paths = {
+                "markdown": str(md_path), "json": str(json_path),
+                "html": str(html_path), "sarif": str(sarif_path),
+            }
         ctx.state["final_result"] = result
         return SkillResult(
             skill=self.spec.name,

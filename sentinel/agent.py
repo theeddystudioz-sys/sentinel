@@ -27,11 +27,15 @@ Set action to null when the assessment is complete."""
 
 DETECTIVE_ORDER = [
     "dns_recon",
+    "dns_zone_audit",
     "ct_wayback",
     "port_fingerprint",
     "http_tls_audit",
     "tls_matrix",
     "deep_web",
+    "vibe_app_audit",
+    "api_graphql_audit",
+    "auth_session_audit",
     "tech_fingerprint",
     "secret_exposure",
     "waf_cdn_detection",
@@ -55,12 +59,13 @@ class SentinelAgent:
         audit_path: str | None = None,
         dashboard: bool = False,
         dashboard_port: int = 8765,
+        cancel: Any = None,
     ) -> None:
         self.config = config
         self.scope = Scope(config.scope)
         self.llm = llm or build_llm(config.llm, offline=offline)
         self.audit = AuditLog(audit_path or str(config.output_dir / "audit.jsonl"))
-        self.ctx = SkillContext(config=config, scope=self.scope, audit=self.audit, llm=self.llm)
+        self.ctx = SkillContext(config=config, scope=self.scope, audit=self.audit, llm=self.llm, cancel=cancel)
         self.registry = SkillRegistry(self.ctx)
         self.ctx.state["mode"] = self.llm.mode
         self.live_writer = None

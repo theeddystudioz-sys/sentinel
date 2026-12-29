@@ -9,6 +9,7 @@ import json
 import socket
 import ssl
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from .proxy import ProxyConfig, proxy_connect
@@ -248,6 +249,104 @@ def http_request(
         )
         nested.redirect_chain = chain + [url]
         return nested
+    return result
+
+
+def http_post_json(
+    scope: Scope,
+    target: ResolvedTarget,
+    path: str,
+    payload: dict[str, Any],
+    *,
+    scheme: str = "http",
+    timeout: float = 2.0,
+    max_bytes: int = 65536,
+    proxy: ProxyConfig | None = None,
+) -> HttpResponse:
+    """Single scope-checked JSON POST without redirects (read-only introspection)."""
+    clean_path = path if path.startswith("/") else "/" + path
+    url = f"{scheme}://{target.host}:{target.port}{clean_path}"
+    result = HttpResponse(target=target.label, path=clean_path, scheme=scheme, port=target.port, status=0, reason="", final_url=url)
+    raw_sock = None
+    try:
+        raw_sock = scope_connect(scope, target, timeout, proxy)
+        if scheme == "https":
+            raw_sock = _permissive_tls_context().wrap_socket(raw_sock, server_hostname=target.host)
+            result.tls = _tls_details(raw_sock, scope, target, proxy)
+        body = json.dumps(payload).encode("utf-8")
+        host_literal = f"[{target.host}]" if ":" in target.host else target.host
+        request = (
+            f"POST {clean_path} HTTP/1.1\r\n"
+            f"Host: {host_literal}:{target.port}\r\n"
+            f"User-Agent: {USER_AGENT}\r\n"
+            "Content-Type: application/json\r\n"
+            f"Content-Length: {len(body)}\r\n"
+            "Accept: application/json\r\n"
+            "Connection: close\r\n\r\n"
+        ).encode("latin-1", errors="replace") + body
+        raw_sock.sendall(request)
+        resp = http.client.HTTPResponse(raw_sock)
+        resp.begin()
+        result.status = resp.status
+        result.reason = resp.reason or ""
+        result.headers = {k.lower(): v for k, v in resp.getheaders()}
+        result.body = resp.read(max_bytes).decode("utf-8", errors="replace")
+        resp.close()
+    except (OSError, ssl.SSLError, http.client.HTTPException, ScopeError) as exc:
+        result.error = f"{type(exc).__name__}: {exc}"
+    finally:
+        if raw_sock is not None:
+            try:
+                raw_sock.close()
+            except OSError:
+                pass
+    return result
+
+
+def http_options_origin(
+    scope: Scope,
+    target: ResolvedTarget,
+    path: str = "/",
+    origin: str = "https://sentinel-check.invalid",
+    *,
+    scheme: str = "http",
+    timeout: float = 1.0,
+    proxy: ProxyConfig | None = None,
+) -> HttpResponse:
+    """Read-only OPTIONS probe to observe CORS Origin reflection (no mutations)."""
+    clean_path = path if path.startswith("/") else "/" + path
+    url = f"{scheme}://{target.host}:{target.port}{clean_path}"
+    result = HttpResponse(target=target.label, path=clean_path, scheme=scheme, port=target.port, status=0, reason="", final_url=url)
+    raw_sock = None
+    try:
+        raw_sock = scope_connect(scope, target, timeout, proxy)
+        if scheme == "https":
+            raw_sock = _permissive_tls_context().wrap_socket(raw_sock, server_hostname=target.host)
+        host_literal = f"[{target.host}]" if ":" in target.host else target.host
+        request = (
+            f"OPTIONS {clean_path} HTTP/1.1\r\n"
+            f"Host: {host_literal}:{target.port}\r\n"
+            f"Origin: {origin}\r\n"
+            "Access-Control-Request-Method: GET\r\n"
+            f"User-Agent: {USER_AGENT}\r\n"
+            "Connection: close\r\n\r\n"
+        ).encode("latin-1", errors="replace")
+        raw_sock.sendall(request)
+        resp = http.client.HTTPResponse(raw_sock)
+        resp.begin()
+        result.status = resp.status
+        result.reason = resp.reason or ""
+        result.headers = {k.lower(): v for k, v in resp.getheaders()}
+        result.body = resp.read(512).decode("utf-8", errors="replace")
+        resp.close()
+    except (OSError, ssl.SSLError, http.client.HTTPException, ScopeError) as exc:
+        result.error = f"{type(exc).__name__}: {exc}"
+    finally:
+        if raw_sock is not None:
+            try:
+                raw_sock.close()
+            except OSError:
+                pass
     return result
 
 

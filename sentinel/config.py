@@ -34,11 +34,15 @@ DEFAULT_HTTP_PATHS = [
 
 DEFAULT_SKILLS = [
     "dns_recon",
+    "dns_zone_audit",
     "ct_wayback",
     "port_fingerprint",
     "http_tls_audit",
     "tls_matrix",
     "deep_web",
+    "vibe_app_audit",
+    "api_graphql_audit",
+    "auth_session_audit",
     "tech_fingerprint",
     "secret_exposure",
     "waf_cdn_detection",

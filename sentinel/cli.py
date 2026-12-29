@@ -103,6 +103,14 @@ def cmd_scan(args: argparse.Namespace) -> int:
     except (ConfigError, ScopeError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
+    threshold = {"none": 99, "info": 4, "low": 3, "medium": 2, "high": 1, "critical": 0}[args.fail_on]
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+    breached = [f for f in result.findings if order.get(f.severity, 9) <= threshold]
+    if breached:
+        print(
+            f"FAIL: {len(breached)} finding(s) at or above '--fail-on {args.fail_on}'",
+            file=sys.stderr,
+        )
     if args.format == "md":
         print(render_markdown(result))
     elif args.format == "json":
@@ -115,7 +123,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
             if path:
                 print(f"  Report: {path}")
         print(f"  Audit:  {result.audit_path}")
-    return 0
+    return 1 if breached else 0
 
 
 def cmd_dashboard(args: argparse.Namespace) -> int:
@@ -178,6 +186,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dashboard", action="store_true", help="Start a localhost live dashboard during the scan")
     p.add_argument("--dashboard-port", type=int, default=8765)
     p.add_argument("--format", choices=["both", "md", "json"], default="both")
+    p.add_argument("--fail-on", choices=["none", "info", "low", "medium", "high", "critical"], default="none",
+                   help="Exit with code 1 if any finding is at or above this severity (for CI)")
     p.set_defaults(func=cmd_scan)
 
     p = sub.add_parser("dashboard", help="Serve the live dashboard for an existing assessment state")

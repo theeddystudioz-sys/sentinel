@@ -102,6 +102,24 @@
       "category": "outdated-software",
       "remediation": "Upgrade jQuery to a supported version or remove it if unused.",
       "references": ["https://jquery.com/"]
+    },
+    {
+      "id": "vite-dev-server",
+      "pattern": "@vite/client|vite dev|Vite/[0-9]+\\.[0-9]+",
+      "title": "Vite development server or dev client exposed",
+      "severity": "high",
+      "category": "development-exposure",
+      "remediation": "Build and serve production static assets; never expose the Vite dev server.",
+      "references": ["https://vite.dev/guide/"]
+    },
+    {
+      "id": "express-legacy",
+      "pattern": "Express/4\\.([0-9]|1[0-7])\\.",
+      "title": "Outdated Express 4.x release indicated",
+      "severity": "medium",
+      "category": "outdated-software",
+      "remediation": "Upgrade Express to the latest patched 4.x or 5.x release.",
+      "references": ["https://expressjs.com/"]
     }
   ],
   "header_rules": [
@@ -128,6 +146,22 @@
       "severity": "info",
       "category": "information-disclosure",
       "remediation": "Remove version details from the Server header where supported."
+    },
+    {
+      "id": "nextjs-detected",
+      "header": "x-nextjs-cache",
+      "title": "Next.js application indicated by response header",
+      "severity": "info",
+      "category": "technology-identified",
+      "remediation": "Keep Next.js patched and ensure server actions/API routes enforce authorization."
+    },
+    {
+      "id": "vite-dev-header",
+      "header": "x-vite",
+      "title": "Vite development server header exposed",
+      "severity": "high",
+      "category": "development-exposure",
+      "remediation": "Serve a production build instead of the Vite dev server."
     }
   ]
 }

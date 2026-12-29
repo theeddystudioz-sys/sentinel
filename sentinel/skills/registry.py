@@ -92,6 +92,9 @@ class SkillRegistry:
             spec = skill.spec
             if name not in self.enabled:
                 result = SkillResult(skill=name, status="skipped", message=f"Skill {name!r} is disabled")
+            elif name != "report_writer" and self.ctx.cancel_requested():
+                self.ctx.audit.record("skill_skipped", skill=name, reason="assessment cancelled")
+                result = SkillResult(skill=name, status="skipped", message="Assessment cancelled")
             elif spec.network_access and self.ctx.config.proxy.enabled and not self.ctx.config.proxy.active:
                 message = "Proxy is enabled but host/port is missing; refusing a direct connection"
                 self.ctx.audit.record("scope_denied", skill=name, reason=message)

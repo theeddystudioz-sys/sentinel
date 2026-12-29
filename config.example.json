@@ -51,7 +51,7 @@
     "resolve_via_proxy": false
   },
   "skills": {
-    "enabled": ["dns_recon", "ct_wayback", "port_fingerprint", "http_tls_audit", "tls_matrix", "deep_web", "tech_fingerprint", "secret_exposure", "waf_cdn_detection", "subdomain_takeover", "tunnel_discovery", "vuln_rules", "cve_lookup", "attack_path", "poc_validation", "remediation_diff", "report_writer"],
+    "enabled": ["dns_recon", "dns_zone_audit", "ct_wayback", "port_fingerprint", "http_tls_audit", "tls_matrix", "deep_web", "vibe_app_audit", "api_graphql_audit", "auth_session_audit", "tech_fingerprint", "secret_exposure", "waf_cdn_detection", "subdomain_takeover", "tunnel_discovery", "vuln_rules", "cve_lookup", "attack_path", "poc_validation", "remediation_diff", "report_writer"],
     "allow_external_lookups": false,
     "allow_poc_validation": false,
     "max_poc_attempts_per_service": 3,

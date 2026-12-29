@@ -24,7 +24,30 @@ from .errors import ScopeError
 from .scope import Scope, summarize_scope, targets_within
 
 MAX_BODY_BYTES = 65536
-REPORT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:md|json|jsonl)$")
+REPORT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:md|json|jsonl|html|sarif)$")
+
+SCAN_PROFILES: dict[str, dict[str, Any]] = {
+    "vibe_web": {
+        "label": "Vibe-coded web app (recommended)",
+        "ports": "80,443,8080,8443", "full_ports": False, "workers": 8, "timeout": 2.0,
+    },
+    "quick_website": {
+        "label": "Quick website",
+        "ports": "80,443", "full_ports": False, "workers": 8, "timeout": 2.0,
+    },
+    "internal_host": {
+        "label": "Internal host (25 default ports)",
+        "ports": "", "full_ports": False, "workers": 12, "timeout": 2.0,
+    },
+    "full_audit": {
+        "label": "Full audit (1-65535 sweep)",
+        "ports": "", "full_ports": True, "workers": 16, "timeout": 1.5,
+    },
+    "polite": {
+        "label": "Polite / low-noise",
+        "ports": "80,443", "full_ports": False, "workers": 2, "timeout": 3.0,
+    },
+}
 
 UI_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -96,8 +119,10 @@ UI_HTML = """<!doctype html>
   <div class="panel">
    <h2>New Assessment</h2>
    <p class="warn">Only assess systems you own or have written permission to test. Sentinel refuses to run without the acknowledgement below.</p>
+   <label for="profile">Scan profile</label>
+   <select id="profile"></select>
    <label for="targets">Target(s) — IP, hostname, URL or host:port (one per line)</label>
-   <textarea id="targets" placeholder="127.0.0.1"></textarea>
+   <textarea id="targets" placeholder="https://yourdomain.com"></textarea>
    <div class="ack">
     <label class="check"><input type="checkbox" id="authorized">
      <span>I AM AUTHORIZED to test the target(s) listed above. This sets <code>scope.authorization_ack</code>.</span></label>
@@ -105,6 +130,7 @@ UI_HTML = """<!doctype html>
    <div class="actions">
     <button class="btn sec" id="btn-scope" type="button">Check Scope</button>
     <button class="btn" id="btn-start" type="button" disabled>Start Assessment</button>
+    <button class="btn sec" id="btn-cancel" type="button" disabled>Stop</button>
    </div>
    <div id="form-msg" class="msg"></div>
    <details>
@@ -114,8 +140,12 @@ UI_HTML = """<!doctype html>
     <label for="deny">Deny list (optional — always wins)</label>
     <textarea id="deny" placeholder="192.168.56.1"></textarea>
     <label for="ports">Allowed ports (blank = 25 common ports; supports ranges like 8000-8090)</label>
-    <input type="text" id="ports" placeholder="21,22,80,443,8080">
+    <input type="text" id="ports" placeholder="80,443,8080,8443">
     <label class="check"><input type="checkbox" id="full-ports"> Full 1–65535 TCP port sweep (slower)</label>
+    <div class="row">
+     <div><label for="workers">Concurrency (workers)</label><input type="text" id="workers" value="8"></div>
+     <div><label for="timeout">Timeout (seconds)</label><input type="text" id="timeout" value="2.0"></div>
+    </div>
     <label for="mode">Execution mode</label>
     <select id="mode"><option value="offline">Offline (deterministic pipeline)</option><option value="llm">LLM-driven (OpenAI-compatible)</option></select>
     <h3>Enabled skills</h3>
@@ -161,6 +191,7 @@ UI_HTML = """<!doctype html>
 <script>
 const TOKEN = "__TOKEN__";
 const ALL_SKILLS = __SKILLS__;
+const PROFILES = __PROFILES__;
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
 async function api(path, method='GET', body=null){
@@ -179,6 +210,8 @@ function formPayload(){
     deny: $('deny').value,
     ports: $('ports').value,
     full_ports: $('full-ports').checked,
+    workers: $('workers').value,
+    timeout: $('timeout').value,
     mode: $('mode').value,
     skills,
     allow_external_lookups: $('external').checked,
@@ -197,7 +230,23 @@ function showFormMsg(text, ok){
 }
 $('skills').innerHTML = ALL_SKILLS.map(s=>
  `<label class="check"><input type="checkbox" value="${esc(s)}" checked><span>${esc(s)}</span></label>`).join('');
+$('profile').innerHTML = Object.entries(PROFILES).map(([k,p])=>
+ `<option value="${esc(k)}">${esc(p.label)}</option>`).join('');
+function applyProfile(key){
+  const p = PROFILES[key]; if(!p) return;
+  $('ports').value = p.ports;
+  $('full-ports').checked = p.full_ports;
+  $('workers').value = p.workers;
+  $('timeout').value = p.timeout;
+}
+$('profile').addEventListener('change', e=>applyProfile(e.target.value));
+applyProfile('vibe_web');
 $('authorized').addEventListener('change', e=>{ $('btn-start').disabled = !e.target.checked; });
+$('btn-cancel').addEventListener('click', async ()=>{
+  $('btn-cancel').disabled=true;
+  try{ await api('/api/cancel','POST',{}); showFormMsg('Cancellation requested; stopping after the current probe.',true); }
+  catch(e){ showFormMsg('Cancel failed: '+e.message,false); }
+});
 $('btn-scope').addEventListener('click', async ()=>{
   $('btn-scope').disabled=true;
   try{ const d=await api('/api/check-scope','POST',formPayload());
@@ -214,9 +263,13 @@ $('btn-start').addEventListener('click', async ()=>{
 function render(d){
   const running = d.status==='running';
   $('btn-start').disabled = running || !$('authorized').checked;
+  $('btn-scope').disabled = running;
+  $('btn-cancel').disabled = !running;
   $('status').textContent = running
     ? `Running · ${d.targets.join(', ')} · mode: ${d.mode} · started ${d.started_at}`
-    : (d.finished_at ? `Complete · ${d.targets.join(', ')} · finished ${d.finished_at}` : 'Idle — configure a target and start an assessment.');
+    : (d.finished_at
+      ? `${d.status === 'cancelled' ? 'Cancelled' : 'Complete'} · ${d.targets.join(', ')} · finished ${d.finished_at}`
+      : 'Idle — configure a target and start an assessment.');
   $('progress').style.width = running ? Math.min(92, Math.max(6,(d.skill_runs||[]).length*6))+'%' : (d.finished_at?'100%':'0%');
   const counts={}; (d.findings||[]).forEach(f=>counts[f.severity]=(counts[f.severity]||0)+1);
   const confirmed=(d.findings||[]).filter(f=>f.confirmed).length;
@@ -326,6 +379,14 @@ def build_config(
     if proxy_enabled and not proxy_host:
         raise ScopeError("Proxy is enabled but host is missing (Sentinel fails closed).")
 
+    try:
+        workers = int(payload.get("workers") or 8)
+        timeout = float(payload.get("timeout") or 2.0)
+    except (TypeError, ValueError):
+        raise ScopeError("Invalid workers or timeout value.") from None
+    if not (1 <= workers <= 64) or not (0.2 <= timeout <= 30.0):
+        raise ScopeError("workers must be 1-64 and timeout 0.2-30 seconds.")
+
     baseline = str(payload.get("baseline") or "").strip()
     if baseline and not REPORT_NAME_RE.match(baseline):
         raise ScopeError("Baseline must be a report filename inside reports/ (no paths).")
@@ -338,7 +399,7 @@ def build_config(
             "allowed_ports": parsed_ports,
         },
         "targets": targets,
-        "scan": {},
+        "scan": {"workers": workers, "timeout": timeout},
         "llm": {},
         "skills": {
             "enabled": selected,
@@ -380,6 +441,7 @@ class UIRuntime:
         self.lock = threading.Lock()
         self.job_counter = 0
         self.running = False
+        self.cancel_event = threading.Event()
         self.current: dict[str, Any] = {}
         self.agent: SentinelAgent | None = None
         self.history: list[dict[str, Any]] = []
@@ -404,6 +466,7 @@ class UIRuntime:
             config, full_ports, baseline, _resolved = build_config(payload, output_dir=self.output_dir)
             self.job_counter += 1
             job_id = f"job-{self.job_counter}"
+            self.cancel_event.clear()
             self.running = True
             self.current = {
                 "job_id": job_id,
@@ -427,11 +490,20 @@ class UIRuntime:
             thread.start()
             return job_id
 
+    def cancel(self) -> bool:
+        """Request cancellation of the running assessment."""
+        with self.lock:
+            if not self.running:
+                return False
+            self.cancel_event.set()
+            self.audit_note = "cancel_requested"
+            return True
+
     def _worker(self, job_id: str, config: Config, offline: bool, full_ports: bool, baseline: str | None) -> None:
         reports: list[dict[str, str]] = []
         status = "complete"
         try:
-            agent = SentinelAgent(config, offline=offline)
+            agent = SentinelAgent(config, offline=offline, cancel=self.cancel_event)
             with self.lock:
                 self.agent = agent
             result = agent.run(full_port_range=full_ports, baseline=baseline)
@@ -439,7 +511,10 @@ class UIRuntime:
                 if run.get("skill") != "report_writer":
                     continue
                 summary = run.get("data_summary", {})
-                for key, label in (("markdown", "Markdown report"), ("json", "JSON report")):
+                for key, label in (
+                    ("markdown", "Markdown report"), ("json", "JSON report"),
+                    ("html", "HTML report"), ("sarif", "SARIF"),
+                ):
                     path = summary.get(key)
                     if path:
                         reports.append({"label": label, "name": Path(path).name})
@@ -459,6 +534,8 @@ class UIRuntime:
             with self.lock:
                 self.current["errors"].append(f"{type(exc).__name__}: {exc}")
         finally:
+            if self.cancel_event.is_set():
+                status = "cancelled"
             with self.lock:
                 self.current["status"] = status
                 self.current["finished_at"] = datetime.now(timezone.utc).isoformat()
@@ -516,6 +593,7 @@ class _UIHandler(BaseHTTPRequestHandler):
         if self.path == "/":
             page = UI_HTML.replace("__TOKEN__", self.server.app.token)
             page = page.replace("__SKILLS__", json.dumps(DEFAULT_SKILLS))
+            page = page.replace("__PROFILES__", json.dumps(SCAN_PROFILES))
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
             return
         if not self._allowed(require_token=False):
@@ -568,6 +646,11 @@ class _UIHandler(BaseHTTPRequestHandler):
             elif self.path == "/api/scan":
                 job_id = self.server.app.start(payload)
                 self._json(200, {"job_id": job_id, "status": "running"})
+            elif self.path == "/api/cancel":
+                if self.server.app.cancel():
+                    self._json(200, {"status": "cancelling"})
+                else:
+                    self._json(409, {"error": "No assessment is running."})
             else:
                 self._json(404, {"error": "Not found."})
         except ScopeError as exc:

@@ -23,6 +23,10 @@ class SkillContext:
     skill_runs: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     live_writer: Any = None
+    cancel: Any = None
+
+    def cancel_requested(self) -> bool:
+        return bool(self.cancel is not None and self.cancel.is_set())
 
     def validated_targets(self) -> list[ResolvedTarget]:
         """Return configured targets with all resolved IPs checked against scope."""

@@ -112,6 +112,8 @@ class PortFingerprintSkill(Skill):
             chunk_size = max(64, workers * 20)
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 for start in range(0, len(ports), chunk_size):
+                    if ctx.cancel_requested():
+                        break
                     futures = [pool.submit(probe, port) for port in ports[start:start + chunk_size]]
                     for future in as_completed(futures):
                         item = future.result()

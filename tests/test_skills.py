@@ -82,16 +82,17 @@ class DnsPacketTests(unittest.TestCase):
 
 
 class SkillRegistryTests(unittest.TestCase):
-    def test_discovers_all_seventeen_skills(self):
+    def test_discovers_all_builtin_skills(self):
         ctx, reg, _ = make_context(8080)
         expected = {
-            "dns_recon", "ct_wayback", "port_fingerprint", "http_tls_audit",
-            "tls_matrix", "deep_web", "tech_fingerprint", "secret_exposure",
-            "waf_cdn_detection", "subdomain_takeover", "tunnel_discovery",
-            "vuln_rules", "cve_lookup", "attack_path", "poc_validation",
-            "remediation_diff", "report_writer",
+            "dns_recon", "dns_zone_audit", "ct_wayback", "port_fingerprint",
+            "http_tls_audit", "tls_matrix", "deep_web", "vibe_app_audit",
+            "api_graphql_audit", "auth_session_audit", "tech_fingerprint",
+            "secret_exposure", "waf_cdn_detection", "subdomain_takeover",
+            "tunnel_discovery", "vuln_rules", "cve_lookup", "attack_path",
+            "poc_validation", "remediation_diff", "report_writer",
         }
-        self.assertTrue(expected.issubset(set(reg.names())))
+        self.assertEqual(expected, set(reg.names()))
 
     def test_rejects_unknown_skill_and_out_of_scope_host(self):
         ctx, reg, _ = make_context(8080)
