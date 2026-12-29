@@ -1,0 +1,63 @@
+{
+  "agent": "Sentinel",
+  "authorization_note": "Only list systems you own or have written permission to test.",
+  "scope": {
+    "authorization_ack": "I AM AUTHORIZED",
+    "allow": ["127.0.0.1"],
+    "deny": [],
+    "allowed_ports": [21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445, 587, 993, 995, 1433, 1521, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 9200, 27017]
+  },
+  "engagement": {
+    "client_name": "",
+    "reference": "",
+    "written_authorization": false
+  },
+  "targets": ["127.0.0.1"],
+  "scan": {
+    "timeout": 2.0,
+    "workers": 12,
+    "banner_grab": true,
+    "max_bytes": 65536,
+    "max_redirects": 2,
+    "http_paths": [
+      "/",
+      "/robots.txt",
+      "/.well-known/security.txt",
+      "/.env",
+      "/.git/config",
+      "/backup.sql",
+      "/phpinfo.php",
+      "/server-status",
+      "/actuator/env",
+      "/swagger.json",
+      "/wp-login.php"
+    ]
+  },
+  "llm": {
+    "base_url": "http://localhost:11434/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "model": "llama3.2",
+    "max_steps": 8,
+    "temperature": 0.0,
+    "timeout": 60
+  },
+  "proxy": {
+    "enabled": false,
+    "kind": "socks5",
+    "host": "",
+    "port": 9050,
+    "username": "",
+    "password": "",
+    "resolve_via_proxy": false
+  },
+  "skills": {
+    "enabled": ["dns_recon", "ct_wayback", "port_fingerprint", "http_tls_audit", "tls_matrix", "deep_web", "tech_fingerprint", "secret_exposure", "waf_cdn_detection", "subdomain_takeover", "tunnel_discovery", "vuln_rules", "cve_lookup", "attack_path", "poc_validation", "remediation_diff", "report_writer"],
+    "allow_external_lookups": false,
+    "allow_poc_validation": false,
+    "max_poc_attempts_per_service": 3,
+    "subdomain_wordlist": ["www", "api", "dev", "test", "staging", "mail", "admin", "portal", "app", "docs", "ftp", "vpn", "db", "metrics"],
+    "max_subdomain_checks": 20
+  },
+  "rules_path": "rules/catalog.json",
+  "output_dir": "reports"
+}

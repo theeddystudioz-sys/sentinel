@@ -1,0 +1,133 @@
+{
+  "description": "Local, offline signature catalog for Sentinel. Patterns match observed service banners and headers; they are indicators to verify, not proof of exploitability.",
+  "banner_rules": [
+    {
+      "id": "apache-2.2",
+      "pattern": "Apache/2\\.2\\.",
+      "title": "End-of-life Apache HTTP Server 2.2 banner",
+      "severity": "high",
+      "category": "outdated-software",
+      "cve": "multiple (Apache 2.2 EOL)",
+      "remediation": "Upgrade to a supported Apache 2.4 release and apply current security patches.",
+      "references": ["https://httpd.apache.org/security/vulnerabilities_24.html"]
+    },
+    {
+      "id": "apache-2.4-old",
+      "pattern": "Apache/2\\.4\\.([1-9]|[1-4][0-9])\\.",
+      "title": "Outdated Apache HTTP Server 2.4 branch",
+      "severity": "medium",
+      "category": "outdated-software",
+      "remediation": "Upgrade Apache 2.4 to the latest patched release.",
+      "references": ["https://httpd.apache.org/security/vulnerabilities_24.html"]
+    },
+    {
+      "id": "openssh-old",
+      "pattern": "OpenSSH_[([0-9]|7\\.[0-5]|8\\.[0-4])",
+      "title": "Outdated OpenSSH version identified by banner",
+      "severity": "medium",
+      "category": "outdated-software",
+      "cve": "CVE-2023-38408 / CVE-2024-6387 (verify version)",
+      "remediation": "Upgrade OpenSSH to a current patched release and disable legacy algorithms.",
+      "references": ["https://www.openssh.com/security.html"]
+    },
+    {
+      "id": "iis-6",
+      "pattern": "Microsoft-IIS/6\\.0",
+      "title": "End-of-life Microsoft IIS 6.0",
+      "severity": "high",
+      "category": "outdated-software",
+      "cve": "multiple (IIS 6.0 EOL)",
+      "remediation": "Migrate to a supported Windows Server / IIS release.",
+      "references": ["https://learn.microsoft.com/en-us/iis/"]
+    },
+    {
+      "id": "php-5",
+      "pattern": "PHP/5\\.",
+      "title": "End-of-life PHP 5 detected",
+      "severity": "high",
+      "category": "outdated-software",
+      "remediation": "Upgrade to a supported PHP 8.x release.",
+      "references": ["https://www.php.net/supported-versions.php"]
+    },
+    {
+      "id": "php-old-7",
+      "pattern": "PHP/7\\.[0-3]\\.",
+      "title": "Unsupported PHP 7.x branch detected",
+      "severity": "medium",
+      "category": "outdated-software",
+      "remediation": "Upgrade to a supported PHP 8.x release.",
+      "references": ["https://www.php.net/supported-versions.php"]
+    },
+    {
+      "id": "nginx-old",
+      "pattern": "nginx/(0\\.|1\\.([0-9]|1[0-8])\\.|1\\.19\\.)",
+      "title": "Outdated nginx version identified",
+      "severity": "medium",
+      "category": "outdated-software",
+      "remediation": "Upgrade nginx to the latest stable patched release.",
+      "references": ["https://nginx.org/en/security_advisories.html"]
+    },
+    {
+      "id": "tomcat-old",
+      "pattern": "Apache-Coyote/1\\.|Tomcat/[0-8]\\.",
+      "title": "Outdated or legacy Apache Tomcat version",
+      "severity": "high",
+      "category": "outdated-software",
+      "remediation": "Upgrade Tomcat to a current supported major version.",
+      "references": ["https://tomcat.apache.org/security.html"]
+    },
+    {
+      "id": "redis-unauth-hint",
+      "pattern": "redis",
+      "title": "Redis service fingerprinted",
+      "severity": "info",
+      "category": "service-identified",
+      "remediation": "Confirm authentication is enabled and access is restricted to trusted hosts.",
+      "references": ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"]
+    },
+    {
+      "id": "es-unauth-hint",
+      "pattern": "elasticsearch",
+      "title": "Elasticsearch service fingerprinted",
+      "severity": "info",
+      "category": "service-identified",
+      "remediation": "Enable security features (authentication, TLS, RBAC) and restrict network access.",
+      "references": ["https://www.elastic.co/guide/en/elasticsearch/reference/current/security-minimal-setup.html"]
+    },
+    {
+      "id": "jquery-old",
+      "pattern": "jQuery/1\\.([0-9]|[1-8][0-9])\\.",
+      "title": "Legacy jQuery version indicated by header/body",
+      "severity": "low",
+      "category": "outdated-software",
+      "remediation": "Upgrade jQuery to a supported version or remove it if unused.",
+      "references": ["https://jquery.com/"]
+    }
+  ],
+  "header_rules": [
+    {
+      "id": "x-powered-by",
+      "header": "x-powered-by",
+      "title": "Backend framework disclosed by X-Powered-By",
+      "severity": "info",
+      "category": "information-disclosure",
+      "remediation": "Remove or genericize the X-Powered-By header."
+    },
+    {
+      "id": "aspnet-version",
+      "header": "x-aspnet-version",
+      "title": "ASP.NET version disclosed by X-AspNet-Version",
+      "severity": "low",
+      "category": "information-disclosure",
+      "remediation": "Remove X-AspNet-Version in web.config (enableVersionHeader='false')."
+    },
+    {
+      "id": "server-banner",
+      "header": "server",
+      "title": "Server software/version disclosed by Server header",
+      "severity": "info",
+      "category": "information-disclosure",
+      "remediation": "Remove version details from the Server header where supported."
+    }
+  ]
+}

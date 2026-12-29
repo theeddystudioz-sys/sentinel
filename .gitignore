@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+config.json
+reports/*
+!reports/.gitkeep
+*.tmp
