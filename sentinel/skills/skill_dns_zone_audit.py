@@ -102,11 +102,14 @@ class DnsZoneAuditSkill(Skill):
             if ":" in host or host.replace(".", "").isdigit():
                 continue  # IP literal: no zone/email-auth records to audit
             resolver = resolvers[0]
-            try:
-                parts = host.split(".")
-                zone = ".".join(parts[-2:]) if len(parts) >= 2 else host
-            except Exception:  # noqa: BLE001
-                continue
+            parts = host.rstrip(".").split(".")
+            # Best-effort zone selection: handles common public suffixes like co.ke/co.uk.
+            if len(parts) >= 3 and parts[-2] in ("co", "com", "org", "net", "gov", "ac", "edu") and len(parts[-1]) == 2:
+                zone = ".".join(parts[-3:])
+            elif len(parts) >= 2:
+                zone = ".".join(parts[-2:])
+            else:
+                zone = host
 
             txt = dns_query(host, "TXT", resolver, timeout=timeout)
             spf = [str(r["value"]) for r in txt if "v=spf1" in str(r["value"]).lower()]

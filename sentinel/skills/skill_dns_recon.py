@@ -207,9 +207,16 @@ class DnsReconSkill(Skill):
                     if key not in seen:
                         seen.add(key)
                         records.append({"name": host, "type": rtype, "ttl": None, "value": ip})
-            # All resolved IPs must be in scope (prevents rebinding / alias escape)
+            # All resolved IPs must be in scope (prevents rebinding / alias escape).
+            # If the hostname itself is explicitly allowlisted, allow its public resolved
+            # IPs but still block sensitive/reserved and denied ranges (same rule as resolve()).
+            hostname_allowed = host in ctx.scope.allowed_hosts or ctx.scope._suffix_matches(host, ctx.scope.allowed_suffixes)
             for rec in records:
-                ctx.scope.check_ip(rec["value"])
+                if rec["type"] in ("A", "AAAA"):
+                    if hostname_allowed:
+                        ctx.scope._check_ip_basics(ipaddress.ip_address(rec["value"]))
+                    else:
+                        ctx.scope.check_ip(rec["value"])
             for rtype in record_types:
                 if rtype in ("A", "AAAA") or not resolvers:
                     continue
